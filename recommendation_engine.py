@@ -1,40 +1,9 @@
 # =====================================================
-# ADVANCED XAI RECOMMENDATION ENGINE
+# XAI RECOMMENDATION ENGINE
+# SHAP + LIME DRIVEN
 # =====================================================
 
 import numpy as np
-
-# =====================================================
-# SEVERITY CALCULATOR
-# =====================================================
-
-def calculate_severity(
-
-    shap_value,
-
-    lime_value
-):
-
-    combined = (
-        abs(shap_value) +
-        abs(lime_value)
-    ) / 2
-
-    if combined > 1.5:
-
-        return "Critical"
-
-    elif combined > 0.8:
-
-        return "High"
-
-    elif combined > 0.4:
-
-        return "Moderate"
-
-    else:
-
-        return "Low"
 
 # =====================================================
 # MAIN ENGINE
@@ -52,111 +21,6 @@ def generate_recommendations(
     recommendations = []
 
     # =================================================
-    # FEATURE RULES
-    # =================================================
-
-    rules = {
-
-        "BS": {
-
-            "high": 8.5,
-
-            "observation":
-                "Elevated blood sugar levels detected.",
-
-            "clinical_risk":
-                "Potential gestational diabetes complications.",
-
-            "recommendation":
-                "Immediate glucose monitoring, diabetic diet planning, and endocrinology consultation recommended."
-        },
-
-        "SystolicBP": {
-
-            "high": 140,
-
-            "observation":
-                "Elevated systolic blood pressure detected.",
-
-            "clinical_risk":
-                "Possible hypertensive disorder during pregnancy.",
-
-            "recommendation":
-                "Regular BP monitoring, reduced sodium intake, and obstetric consultation recommended."
-        },
-
-        "DiastolicBP": {
-
-            "high": 90,
-
-            "observation":
-                "Elevated diastolic blood pressure detected.",
-
-            "clinical_risk":
-                "Increased risk of preeclampsia.",
-
-            "recommendation":
-                "Close maternal monitoring and cardiovascular evaluation advised."
-        },
-
-        "BMI": {
-
-            "high": 30,
-
-            "observation":
-                "High BMI observed.",
-
-            "clinical_risk":
-                "Elevated pregnancy-related metabolic risk.",
-
-            "recommendation":
-                "Nutrition management and supervised maternal fitness recommended."
-        },
-
-        "BodyTemp": {
-
-            "high": 99.5,
-
-            "observation":
-                "Elevated body temperature detected.",
-
-            "clinical_risk":
-                "Possible infection or inflammatory condition.",
-
-            "recommendation":
-                "Clinical temperature assessment and infection screening recommended."
-        },
-
-        "HeartRate": {
-
-            "high": 110,
-
-            "observation":
-                "Elevated maternal heart rate detected.",
-
-            "clinical_risk":
-                "Possible cardiovascular strain or stress response.",
-
-            "recommendation":
-                "Cardiac evaluation and hydration assessment recommended."
-        },
-
-        "MentalHealth": {
-
-            "high": 7,
-
-            "observation":
-                "Mental stress indicators elevated.",
-
-            "clinical_risk":
-                "Potential maternal emotional distress.",
-
-            "recommendation":
-                "Psychological support and stress management recommended."
-        }
-    }
-
-    # =================================================
     # BUILD LIME MAP
     # =================================================
 
@@ -169,6 +33,121 @@ def generate_recommendations(
         ] = row["Contribution"]
 
     # =================================================
+    # FEATURE KNOWLEDGE BASE
+    # =================================================
+
+    feature_info = {
+
+        "BS": {
+
+            "observation":
+                "Blood sugar significantly influenced the prediction.",
+
+            "clinical_risk":
+                "Potential gestational diabetes complications.",
+
+            "recommendation":
+                "Monitor glucose levels regularly and follow a physician-approved dietary plan."
+        },
+
+        "SystolicBP": {
+
+            "observation":
+                "Systolic blood pressure contributed to maternal risk.",
+
+            "clinical_risk":
+                "Possible hypertensive disorder during pregnancy.",
+
+            "recommendation":
+                "Monitor blood pressure frequently and consult an obstetric specialist."
+        },
+
+        "DiastolicBP": {
+
+            "observation":
+                "Diastolic blood pressure affected the prediction.",
+
+            "clinical_risk":
+                "Elevated risk of preeclampsia.",
+
+            "recommendation":
+                "Regular maternal monitoring and cardiovascular assessment recommended."
+        },
+
+        "BMI": {
+
+            "observation":
+                "BMI contributed to the model prediction.",
+
+            "clinical_risk":
+                "Higher likelihood of pregnancy-related complications.",
+
+            "recommendation":
+                "Follow physician-guided nutrition and physical activity recommendations."
+        },
+
+        "BodyTemp": {
+
+            "observation":
+                "Body temperature influenced the prediction outcome.",
+
+            "clinical_risk":
+                "Potential infection or inflammatory response.",
+
+            "recommendation":
+                "Monitor temperature and seek medical evaluation if symptoms persist."
+        },
+
+        "HeartRate": {
+
+            "observation":
+                "Heart rate contributed to maternal risk assessment.",
+
+            "clinical_risk":
+                "Possible cardiovascular strain or stress response.",
+
+            "recommendation":
+                "Regular cardiovascular monitoring and hydration assessment advised."
+        },
+
+        "Age": {
+
+            "observation":
+                "Maternal age influenced prediction confidence.",
+
+            "clinical_risk":
+                "Advanced maternal age may increase pregnancy risks.",
+
+            "recommendation":
+                "Maintain regular prenatal checkups and follow specialist guidance."
+        },
+
+        "PreviousComplications": {
+
+            "observation":
+                "History of previous complications influenced the prediction.",
+
+            "clinical_risk":
+                "Increased probability of recurring maternal complications.",
+
+            "recommendation":
+                "Enhanced antenatal monitoring is recommended."
+        },
+
+        "PreexistingDiabetes": {
+
+            "observation":
+                "Preexisting diabetes contributed to risk estimation.",
+
+            "clinical_risk":
+                "Higher risk of maternal and fetal complications.",
+
+            "recommendation":
+                "Strict glucose monitoring and specialist consultation advised."
+        }
+    }
+
+    # =================================================
     # PROCESS FEATURES
     # =================================================
 
@@ -176,75 +155,89 @@ def generate_recommendations(
         user_input.keys()
     ):
 
-        if feature not in rules:
+        if feature not in feature_info:
 
             continue
 
-        value = user_input[feature]
+        # =============================================
+        # SHAP VALUE
+        # =============================================
 
-        shap_value = float(
-            shap_data[i]
-        )
+        try:
+
+            shap_value = float(
+                shap_data[i]
+            )
+
+        except:
+
+            shap_value = 0.0
+
+        # =============================================
+        # LIME VALUE
+        # =============================================
 
         lime_value = 0.0
-
-        # =============================================
-        # MATCH LIME FEATURE
-        # =============================================
 
         for lime_feature in lime_map:
 
             if feature.lower() in lime_feature.lower():
 
-                lime_value = float(
-                    lime_map[lime_feature]
-                )
+                try:
+
+                    lime_value = float(
+                        lime_map[lime_feature]
+                    )
+
+                except:
+
+                    lime_value = 0.0
 
                 break
 
         # =============================================
-        # FILTER IMPORTANT FEATURES
+        # COMBINED XAI SCORE
         # =============================================
 
-        if (
-            abs(shap_value) < 0.15 and
-            abs(lime_value) < 0.15
-        ):
+        combined_score = (
+
+            abs(shap_value) * 0.7 +
+
+            abs(lime_value) * 0.3
+
+        )
+
+        # =============================================
+        # SKIP TINY CONTRIBUTIONS
+        # =============================================
+
+        if combined_score < 0.02:
 
             continue
 
         # =============================================
-        # RULES
+        # SEVERITY
         # =============================================
 
-        rule = rules[feature]
+        if combined_score >= 0.25:
 
-        severity = calculate_severity(
+            severity = "Critical"
 
-            shap_value,
+        elif combined_score >= 0.15:
 
-            lime_value
-        )
+            severity = "High"
+
+        elif combined_score >= 0.05:
+
+            severity = "Moderate"
+
+        else:
+
+            severity = "Low"
 
         # =============================================
-        # DYNAMIC RECOMMENDATION
+        # BUILD RECOMMENDATION
         # =============================================
-
-        recommendation_text = (
-            rule["recommendation"]
-        )
-
-        if severity == "Critical":
-
-            recommendation_text += (
-                " Immediate physician intervention advised."
-            )
-
-        elif severity == "High":
-
-            recommendation_text += (
-                " Frequent maternal monitoring recommended."
-            )
 
         recommendations.append({
 
@@ -252,50 +245,76 @@ def generate_recommendations(
                 feature,
 
             "value":
-                value,
+                user_input[feature],
 
             "severity":
                 severity,
 
             "shap_value":
-                round(shap_value, 3),
+                round(shap_value, 4),
 
             "lime_value":
-                round(lime_value, 3),
+                round(lime_value, 4),
+
+            "combined_score":
+                round(combined_score, 4),
 
             "observation":
-                rule["observation"],
+                feature_info[feature]["observation"],
 
             "clinical_risk":
-                rule["clinical_risk"],
+                feature_info[feature]["clinical_risk"],
 
             "recommendation":
-                recommendation_text
+                feature_info[feature]["recommendation"]
         })
 
     # =================================================
-    # SORT BY SEVERITY
+    # FALLBACK
     # =================================================
 
-    severity_order = {
+    if len(recommendations) == 0:
 
-        "Critical": 4,
+        recommendations.append({
 
-        "High": 3,
+            "feature":
+                "General Health",
 
-        "Moderate": 2,
+            "value":
+                "-",
 
-        "Low": 1
-    }
+            "severity":
+                "Low",
+
+            "shap_value":
+                0,
+
+            "lime_value":
+                0,
+
+            "combined_score":
+                0,
+
+            "observation":
+                "No major risk-driving features detected.",
+
+            "clinical_risk":
+                "Overall maternal indicators appear stable.",
+
+            "recommendation":
+                "Continue routine antenatal care, healthy nutrition, hydration and physician follow-up."
+        })
+
+    # =================================================
+    # SORT BY IMPORTANCE
+    # =================================================
 
     recommendations = sorted(
 
         recommendations,
 
         key=lambda x:
-            severity_order[
-                x["severity"]
-            ],
+            x["combined_score"],
 
         reverse=True
     )

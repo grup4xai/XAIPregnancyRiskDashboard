@@ -291,7 +291,7 @@ footer {
 # LOAD FILES
 # =====================================================
 
-model = joblib.load("xgb_model.pkl")
+model = joblib.load("rf_model.pkl")
 
 scaler = joblib.load("scaler.pkl")
 
@@ -475,10 +475,11 @@ st.markdown(f"""
 # TABS
 # =====================================================
 
-dashboard_tab, shap_tab, lime_tab, rec_tab = st.tabs([
+dashboard_tab, shap_tab, lime_tab, graphs_tab, rec_tab = st.tabs([
     "Dashboard",
     "SHAP Analysis",
     "LIME Analysis",
+    "XAI Graphs",
     "Recommendations"
 ])
 
@@ -577,24 +578,82 @@ X = X.fillna(X.mean())
 
 X_scaled = scaler.transform(X)
 
-explainer = shap.TreeExplainer(model)
 
-shap_values = explainer.shap_values(
-    scaled_input
-)
+# =====================================================
+# GLOBAL SHAP
+# =====================================================
 
-if isinstance(shap_values, list):
+global_explainer = shap.TreeExplainer(model)
 
-    shap_data = shap_values[1][0]
+global_shap_values = global_explainer.shap_values(X_scaled)
+
+if isinstance(global_shap_values, list):
+
+    global_shap_data = np.abs(global_shap_values[1])
 
 else:
 
-    shap_data = shap_values[0]
+    global_shap_values = np.array(global_shap_values)
+
+    if len(global_shap_values.shape) == 3:
+
+        global_shap_data = np.abs(
+            global_shap_values[:, :, 1]
+        )
+
+    else:
+
+        global_shap_data = np.abs(
+            global_shap_values
+        )
+
+global_importance = np.mean(
+    global_shap_data,
+    axis=0
+)
+
+global_shap_df = pd.DataFrame({
+
+    "Feature": feature_names,
+
+    "Importance": global_importance
+
+})
+
+global_shap_df = global_shap_df.sort_values(
+    by="Importance",
+    ascending=False
+)
+
 
 # =====================================================
 # SHAP TAB
 # =====================================================
+explainer = shap.TreeExplainer(model)
 
+shap_values = explainer.shap_values(scaled_input)
+
+if isinstance(shap_values, list):
+
+    shap_data = np.array(shap_values[1][0])
+
+else:
+
+    shap_values = np.array(shap_values)
+
+    if len(shap_values.shape) == 3:
+
+        shap_data = shap_values[0, :, 1]
+
+    elif len(shap_values.shape) == 2:
+
+        shap_data = shap_values[0]
+
+    else:
+
+        shap_data = shap_values.flatten()
+
+shap_data = np.array(shap_data).flatten()
 with shap_tab:
 
     shap_df = pd.DataFrame({
@@ -778,21 +837,268 @@ with lime_tab:
     )
 
 # =====================================================
+# XAI GRAPHS TAB
+# =====================================================
+
+with graphs_tab:
+
+    st.header("Explainable AI Visualizations")
+
+    # ================================================
+    # SHAP WATERFALL
+    # ================================================
+
+    st.subheader("SHAP Waterfall Plot")
+
+    try:
+
+        import matplotlib.pyplot as plt
+
+        input_df = pd.DataFrame(
+              scaled_input,
+              columns=feature_names
+        )
+
+        explanation = explainer(
+             input_df
+        )
+
+        shap.plots.waterfall(
+
+            explanation[0,:,1],
+
+            max_display=10,
+
+            show=False
+        )
+
+        st.pyplot(
+            plt.gcf(),
+            clear_figure=True
+        )
+
+    except Exception as e:
+
+        st.warning(
+            f"Unable to generate SHAP Waterfall Plot: {e}"
+        )
+
+    st.markdown("---")
+
+    # ================================================
+    # SHAP SUMMARY BAR
+    # ================================================
+
+    st.subheader("SHAP Feature Importance")
+
+    try:
+
+        shap_importance = pd.DataFrame({
+
+            "Feature": feature_names,
+
+            "Importance":
+                np.abs(shap_data)
+
+        })
+
+        shap_importance = shap_importance.sort_values(
+            by="Importance",
+            ascending=False
+        )
+
+        fig_shap = px.bar(
+
+            shap_importance.head(10),
+
+            x="Importance",
+
+            y="Feature",
+
+            orientation="h",
+
+            color="Importance",
+
+            color_continuous_scale="Reds",
+
+            title="Top SHAP Features"
+        )
+
+        fig_shap.update_layout(
+
+            paper_bgcolor="#111827",
+
+            plot_bgcolor="#111827",
+
+            font_color="white"
+        )
+
+        st.plotly_chart(
+            fig_shap,
+            width="stretch"
+        )
+
+    except Exception as e:
+
+        st.warning(
+            f"Unable to generate SHAP Importance Plot: {e}"
+        )
+
+    st.markdown("---")
+
+    # ================================================
+    # LIME BAR CHART
+    # ================================================
+
+    st.subheader("LIME Feature Contributions")
+
+    try:
+
+        lime_sorted = lime_df.copy()
+
+        lime_sorted = lime_sorted.sort_values(
+            by="Contribution"
+        )
+
+        fig_lime = px.bar(
+
+            lime_sorted,
+
+            x="Contribution",
+
+            y="Feature",
+
+            orientation="h",
+
+            color="Contribution",
+
+            color_continuous_scale="RdYlGn_r",
+
+            title="LIME Local Explanation"
+        )
+
+        fig_lime.update_layout(
+
+            paper_bgcolor="#111827",
+
+            plot_bgcolor="#111827",
+
+            font_color="white"
+        )
+
+        st.plotly_chart(
+            fig_lime,
+            width="stretch"
+        )
+
+    except Exception as e:
+
+        st.warning(
+            f"Unable to generate LIME Bar Chart: {e}"
+        )
+
+    st.markdown("---")
+
+    # ================================================
+    # LIME PIE CHART
+    # ================================================
+
+    st.subheader("LIME Contribution Distribution")
+
+    try:
+
+        lime_pie = lime_df.copy()
+
+        lime_pie["Contribution"] = (
+            lime_pie["Contribution"]
+            .abs()
+        )
+
+        fig_pie = px.pie(
+
+            lime_pie,
+
+            names="Feature",
+
+            values="Contribution",
+
+            title="Feature Contribution Share"
+        )
+
+        fig_pie.update_layout(
+
+            paper_bgcolor="#111827",
+
+            font_color="white"
+        )
+
+        st.plotly_chart(
+            fig_pie,
+            width="stretch"
+        )
+
+    except Exception as e:
+
+        st.warning(
+            f"Unable to generate LIME Pie Chart: {e}"
+        )
+
+
+
+
+# =====================================================
 # RECOMMENDATIONS
 # =====================================================
 
 with rec_tab:
 
     recommendations = generate_recommendations(
-
         user_input,
-
         shap_data,
-
         lime_df
     )
 
-    for rec in recommendations:
+    filtered_recommendations = [
+
+        rec for rec in recommendations
+
+        if rec["severity"] in [
+            "Critical",
+            "High",
+            "Moderate"
+        ]
+    ]
+
+    critical_count = len([
+        r for r in filtered_recommendations
+        if r["severity"] == "Critical"
+    ])
+
+    high_count = len([
+        r for r in filtered_recommendations
+        if r["severity"] == "High"
+    ])
+
+    moderate_count = len([
+        r for r in filtered_recommendations
+        if r["severity"] == "Moderate"
+    ])
+
+    st.info(
+        f"""
+        🚨 Critical: {critical_count}
+        | ⚠️ High: {high_count}
+        | ℹ️ Moderate: {moderate_count}
+        """
+    )
+
+    if len(filtered_recommendations) == 0:
+
+        st.success(
+            "✅ No clinically significant maternal risk factors detected."
+        )
+
+    for rec in filtered_recommendations:
 
         severity = rec["severity"]
 
@@ -815,6 +1121,11 @@ with rec_tab:
         <h3>
         {rec['feature']} ({severity})
         </h3>
+
+        <p>
+        <b>Current Value:</b>
+        {rec['value']}
+        </p>
 
         <p>
         <b>SHAP Contribution:</b>
@@ -859,9 +1170,6 @@ st.markdown("""
 Explainable AI-based Maternal Healthcare Dashboard
 </p>
 
-<p>
-Built using XGBoost + SHAP + LIME + Plotly
-</p>
 
 </center>
 

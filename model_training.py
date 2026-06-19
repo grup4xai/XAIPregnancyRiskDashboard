@@ -4,9 +4,9 @@ import joblib
 
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import MinMaxScaler
-from sklearn.metrics import accuracy_score
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 
-from xgboost import XGBClassifier
+from sklearn.ensemble import RandomForestClassifier
 
 # =====================================================
 # LOAD DATASET
@@ -57,7 +57,7 @@ mapping = {
     '0': 0,
     '1': 1
 }
-# IMPORTANT FIX
+
 df[target_col] = df[target_col].map(mapping)
 
 # =====================================================
@@ -109,11 +109,14 @@ X_train, X_test, y_train, y_test = train_test_split(
 )
 
 # =====================================================
-# XGBOOST MODEL
+# RANDOM FOREST MODEL
 # =====================================================
 
-model = XGBClassifier(
-    eval_metric='mlogloss',
+model = RandomForestClassifier(
+    n_estimators=500,
+    max_depth=10,
+    min_samples_split=5,
+    min_samples_leaf=2,
     random_state=42
 )
 
@@ -138,11 +141,37 @@ accuracy = accuracy_score(y_test, predictions)
 print(f"\nModel Accuracy: {accuracy:.4f}")
 
 # =====================================================
+# CLASSIFICATION REPORT
+# =====================================================
+
+print("\nClassification Report:")
+print(classification_report(y_test, predictions))
+
+# =====================================================
+# CONFUSION MATRIX
+# =====================================================
+
+print("\nConfusion Matrix:")
+print(confusion_matrix(y_test, predictions))
+
+# =====================================================
+# FEATURE IMPORTANCE
+# =====================================================
+
+feature_importance = pd.DataFrame({
+    'Feature': X.columns,
+    'Importance': model.feature_importances_
+}).sort_values(by='Importance', ascending=False)
+
+print("\nFeature Importance:")
+print(feature_importance)
+
+# =====================================================
 # SAVE FILES
 # =====================================================
 
-joblib.dump(model, "xgb_model.pkl")
+joblib.dump(model, "rf_model.pkl")
 joblib.dump(scaler, "scaler.pkl")
 joblib.dump(X.columns.tolist(), "feature_names.pkl")
 
-print("\nModel and scaler saved successfully.")
+print("\nRandom Forest model and scaler saved successfully.")
