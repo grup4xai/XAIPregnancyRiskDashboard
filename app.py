@@ -320,7 +320,7 @@ st.markdown("""
 <div class='hero-sub'>
 
 Explainable AI-powered maternal healthcare dashboard
-using XGBoost, SHAP, and LIME.
+using Random Forest, SHAP, and LIME.
 
 </div>
 
